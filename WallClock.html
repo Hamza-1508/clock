@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Live Wall Clock (HTML/CSS/JS)</title>
+<style>
+  :root{
+    --bg1: #071023;
+    --bg2: #0b1220;
+    --card: rgba(255,255,255,0.04);
+    --glass: rgba(255,255,255,0.06);
+    --accent: #10b981;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    background: linear-gradient(180deg,var(--bg1),var(--bg2));
+    color: #fff;
+    padding:20px;
+  }
+
+  .container{
+    width:100%;
+    max-width:1000px;
+    display:grid;
+    grid-template-columns: 1fr 420px;
+    gap:20px;
+  }
+  .panel{
+    background: var(--card);
+    padding:20px;
+    border-radius:14px;
+    box-shadow: 0 8px 30px rgba(2,6,23,0.6);
+  }
+
+  /* Left: big clock */
+  .clock-large{display:flex;flex-direction:column;align-items:center;gap:16px}
+  .digital{
+    font-weight:800;
+    font-size:56px;
+    letter-spacing:1px;
+    background: rgba(255,255,255,0.03);
+    padding:12px 20px;
+    border-radius:12px;
+  }
+  .small{font-size:15px;opacity:0.9}
+
+  .controls{display:flex;gap:8px;margin-top:12px;width:100%}
+  select,input[type="text"]{
+    padding:10px;
+    border-radius:10px;
+    border: none;
+    background: var(--glass);
+    color: #fff;
+    outline:none;
+    font-size:14px;
+  }
+  input[type="text"]{flex:0 0 220px}
+
+  .btn{
+    padding:10px 12px;border-radius:10px;border:none;background:var(--accent);color:#fff;font-weight:600;cursor:pointer;
+  }
+
+  /* Analog face */
+  .face{
+    width:260px;height:260px;border-radius:50%;
+    background:
+      radial-gradient(circle at 30% 20%, rgba(255,255,255,0.02), transparent 18%),
+      linear-gradient(180deg,#0b1220,#071023);
+    display:grid;place-items:center;
+    position:relative;
+    box-shadow: 0 10px 40px rgba(2,6,23,0.7) inset;
+  }
+  .mark{position:absolute;width:6px;height:18px;background:rgba(255,255,255,0.75);border-radius:3px;top:12px;left:50%;transform-origin:center 120px}
+  .hand{position:absolute;left:50%;top:50%;transform-origin:50% 100%}
+  .hand.hour{width:10px;height:68px;border-radius:8px;background:#fff}
+  .hand.min{width:6px;height:92px;border-radius:8px;background:#fff}
+  .hand.sec{width:2px;height:106px;background:#ff4d4f;border-radius:4px}
+  .center-dot{width:12px;height:12px;background:#fff;border-radius:999px;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
+
+  /* Right panel */
+  .info{display:flex;flex-direction:column;gap:8px}
+  .muted{opacity:0.85;font-size:14px}
+  .copy{padding:10px;border-radius:10px;background:rgba(255,255,255,0.03);cursor:pointer;text-align:center}
+
+  /* Responsive */
+  @media (max-width:920px){
+    .container{grid-template-columns:1fr;align-items:start}
+    .face{width:220px;height:220px}
+    .digital{font-size:44px}
+  }
+</style>
+</head>
+<body>
+  <div class="container">
+    <div class="panel clock-large">
+      <div style="display:flex;align-items:center;justify-content:space-between;width:100%;">
+        <h2 style="margin:0;font-size:20px">Live Wall Clock</h2>
+        <div style="display:flex;gap:8px">
+          <button class="btn" id="toggleMode">Analog</button>
+          <button class="btn" id="downloadBtn" title="Download page as HTML">Download</button>
+        </div>
+      </div>
+
+      <div id="digitalBlock" style="display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:8px;width:100%">
+        <div id="timeText" class="digital">00:00:00</div>
+        <div id="dateText" class="small">Monday, 1 January 2025</div>
+
+        <div class="controls" style="justify-content:center;">
+          <select id="tzSelect" title="Quick timezones">
+            <option>Asia/Karachi</option>
+            <option>UTC</option>
+            <option>Europe/London</option>
+            <option>America/New_York</option>
+            <option>Asia/Tokyo</option>
+            <option>Australia/Sydney</option>
+            <option value="">Other (type below)</option>
+          </select>
+          <input id="tzInput" type="text" placeholder="Type timezone (e.g. Europe/Paris)" />
+        </div>
+      </div>
+
+      <div id="analogBlock" style="display:none;margin-top:12px;">
+        <div class="face" id="face" aria-hidden="true">
+          <!-- hour marks -->
+          <div id="marksContainer"></div>
+
+          <div class="hand hour" id="hourHand" style="transform:translate(-50%,-100%) rotate(0deg)"></div>
+          <div class="hand min" id="minHand" style="transform:translate(-50%,-100%) rotate(0deg)"></div>
+          <div class="hand sec" id="secHand" style="transform:translate(-50%,-100%) rotate(0deg)"></div>
+          <div class="center-dot"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel info">
+      <div>
+        <h3 style="margin:0 0 6px 0">Preview & Info</h3>
+        <div class="muted">Default timezone: <strong id="tzLabel">Asia/Karachi</strong></div>
+        <div class="muted" id="hint">This clock uses the browser's Intl API. If a timezone string is invalid, browser will fall back to local time.</div>
+      </div>
+
+      <div style="margin-top:12px">
+        <div style="font-size:13px;margin-bottom:6px">Quick actions</div>
+        <div class="copy" id="copyUrl">Copy current page URL</div>
+        <div class="copy" id="copyTime" style="margin-top:8px">Copy current time text</div>
+      </div>
+
+      <div style="margin-top:auto;font-size:12px;opacity:0.85">
+        Tip: To use offline, save this file as <code>live-wallclock.html</code> and open in any modern browser.
+      </div>
+    </div>
+  </div>
+
+<script>
+(function(){
+  // Defaults
+  let tz = 'Asia/Karachi';
+  const timeEl = document.getElementById('timeText');
+  const dateEl = document.getElementById('dateText');
+  const tzSelect = document.getElementById('tzSelect');
+  const tzInput = document.getElementById('tzInput');
+  const tzLabel = document.getElementById('tzLabel');
+
+  const digitalBlock = document.getElementById('digitalBlock');
+  const analogBlock = document.getElementById('analogBlock');
+  const toggleBtn = document.getElementById('toggleMode');
+
+  const hourHand = document.getElementById('hourHand');
+  const minHand = document.getElementById('minHand');
+  const secHand = document.getElementById('secHand');
+  const marksContainer = document.getElementById('marksContainer');
+
+  // create 12 hour marks
+  for(let i=0;i<12;i++){
+    const m = document.createElement('div');
+    m.className = 'mark';
+    m.style.transform = `rotate(${i*30}deg) translateX(-50%)`;
+    marksContainer.appendChild(m);
+  }
+
+  function fmtDate(d, opts){
+    try{
+      return new Intl.DateTimeFormat('en-US', { timeZone: tz, ...opts }).format(d);
+    }catch(e){
+      // invalid timezone -> fallback to local
+      return new Intl.DateTimeFormat('en-US', opts).format(d);
+    }
+  }
+
+  function pad(n){ return n.toString().padStart(2,'0'); }
+
+  function update(){
+    const now = new Date();
+
+    // time components using Intl to respect timezone
+    let hour24Str, minStr, secStr;
+    try{
+      hour24Str = new Intl.DateTimeFormat('en-US', { hour: '2-digit', hour12: false, timeZone: tz }).format(now);
+      minStr = new Intl.DateTimeFormat('en-US', { minute: '2-digit', timeZone: tz }).format(now);
+      secStr = new Intl.DateTimeFormat('en-US', { second: '2-digit', timeZone: tz }).format(now);
+    }catch(e){
+      // fallback
+      const local = new Date(now.getTime() - now.getTimezoneOffset()*60000);
+      hour24Str = pad(local.getHours());
+      minStr = pad(local.getMinutes());
+      secStr = pad(local.getSeconds());
+    }
+
+    timeEl.textContent = `${hour24Str}:${minStr}:${secStr}`;
+
+    // date string
+    dateEl.textContent = fmtDate(now, { weekday:'long', year:'numeric', month:'long', day:'numeric' });
+
+    // analog hands
+    // compute hours/min/sec numerically (need numbers)
+    let hoursNum, minsNum, secsNum;
+    try{
+      hoursNum = parseInt(new Intl.DateTimeFormat('en-US', { hour:'2-digit', hour12:false, timeZone: tz }).format(now),10);
+      minsNum = parseInt(minStr,10);
+      secsNum = parseInt(secStr,10);
+    }catch(e){
+      const ln = new Date();
+      hoursNum = ln.getHours();
+      minsNum = ln.getMinutes();
+      secsNum = ln.getSeconds();
+    }
+
+    const hours12 = (hoursNum % 12) || 12;
+    const angleHour = (hours12 + minsNum/60) * 30; // 360/12
+    const angleMin  = (minsNum + secsNum/60) * 6;  // 360/60
+    const angleSec  = secsNum * 6;
+
+    hourHand.style.transform = `translate(-50%,-100%) rotate(${angleHour}deg)`;
+    minHand.style.transform  = `translate(-50%,-100%) rotate(${angleMin}deg)`;
+    secHand.style.transform  = `translate(-50%,-100%) rotate(${angleSec}deg)`;
+  }
+
+  // initial label
+  tzLabel.textContent = tz;
+
+  // tick every 1s
+  update();
+  setInterval(update, 1000);
+
+  // timezone controls
+  tzSelect.addEventListener('change', function(){
+    if(this.value === ''){
+      tzInput.focus();
+      return;
+    }
+    tz = this.value;
+    tzLabel.textContent = tz || 'Local';
+    update();
+  });
+
+  tzInput.addEventListener('blur', function(){
+    if(this.value && this.value.trim()!==''){
+      tz = this.value.trim();
+      tzLabel.textContent = tz;
+      update();
+    }
+  });
+
+  // toggle view
+  toggleBtn.addEventListener('click', function(){
+    const showingAnalog = analogBlock.style.display !== 'none';
+    if(showingAnalog){
+      analogBlock.style.display = 'none';
+      digitalBlock.style.display = 'flex';
+      this.textContent = 'Analog';
+    }else{
+      analogBlock.style.display = 'block';
+      digitalBlock.style.display = 'none';
+      this.textContent = 'Digital';
+    }
+  });
+
+  // copy actions
+  document.getElementById('copyUrl').addEventListener('click', function(){
+    navigator.clipboard?.writeText(location.href).then(()=>{ alert('URL copied to clipboard'); }).catch(()=>{ alert('Unable to copy'); });
+  });
+  document.getElementById('copyTime').addEventListener('click', function(){
+    navigator.clipboard?.writeText(timeEl.textContent + ' — ' + dateEl.textContent).then(()=>{ alert('Time copied'); }).catch(()=>{ alert('Unable to copy'); });
+  });
+
+  // Download current page as HTML (useful for saving a copy)
+  document.getElementById('downloadBtn').addEventListener('click', function(){
+    const doc = '<!doctype html>\\n' + document.documentElement.outerHTML;
+    const blob = new Blob([doc], {type: 'text/html'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'live-wallclock.html';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  });
+})();
+</script>
+</body>
+</html>
